@@ -9,3 +9,5 @@ export const RECOIL_FORCE = 5;
 export const KNOCKBACK_FORCE = 15;
 export const KNOCKBACK_LIFT = 5;
 export const GROUND_LEVEL = 0;
+export const DEATH_LEVEL = -500;
+export const INITIAL_LIVES = 3;

@@ -13,7 +13,9 @@ import {
     RECOIL_FORCE, 
     KNOCKBACK_FORCE, 
     KNOCKBACK_LIFT,
-    GROUND_LEVEL
+    GROUND_LEVEL,
+    DEATH_LEVEL,
+    INITIAL_LIVES
 } from '@/lib/game/constants';
 
 const initialPlayerState: PlayerState = {
@@ -37,6 +39,8 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
     const [enemies, setEnemies] = useState<EnemyState[]>(initialEnemies());
     const [projectiles, setProjectiles] = useState<ProjectileState[]>([]);
     const [isPaused, setIsPaused] = useState(false);
+    const [lives, setLives] = useState(INITIAL_LIVES);
+    const [isGameOver, setIsGameOver] = useState(false);
 
     const keys = useRef<{ [key: string]: boolean }>({});
     const gameLoopRef = useRef<number>();
@@ -46,10 +50,13 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
         setPlayerState(initialPlayerState);
         setEnemies(initialEnemies());
         setProjectiles([]);
+        setLives(INITIAL_LIVES);
+        setIsGameOver(false);
         setIsPaused(false);
     }, []);
 
     const triggerAttack = useCallback(() => {
+        if (isGameOver) return;
         setPlayerState(p => {
             const gunY = p.y + 58;
             
@@ -65,21 +72,24 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
 
             return { ...p, vx: p.vx + (p.facingRight ? -RECOIL_FORCE : RECOIL_FORCE) };
         });
-    }, []);
+    }, [isGameOver]);
 
     const triggerJump = useCallback(() => {
+        if (isGameOver) return;
         setPlayerState(p => {
             if (p.isGrounded) {
                 return { ...p, vy: JUMP_FORCE, isGrounded: false };
             }
             return p;
         });
-    }, []);
+    }, [isGameOver]);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
-                setIsPaused(prev => !prev);
+                if (!isGameOver) {
+                    setIsPaused(prev => !prev);
+                }
                 return;
             }
             if (isPaused) return;
@@ -109,7 +119,7 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
                 cancelAnimationFrame(gameLoopRef.current);
             }
         };
-    }, [isPaused, triggerAttack, triggerJump]);
+    }, [isPaused, isGameOver, triggerAttack, triggerJump]);
 
     useEffect(() => {
         const gameLoop = () => {
@@ -143,6 +153,23 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
                         newY = GROUND_LEVEL;
                         newVy = 0;
                         newIsGrounded = true;
+                    }
+                    
+                    // Check for player death
+                    if (newY < DEATH_LEVEL) {
+                        const newLives = lives - 1;
+                        setLives(newLives);
+
+                        if (newLives <= 0) {
+                            setIsGameOver(true);
+                            setIsPaused(true);
+                        } else {
+                            // Reset player position
+                            return {
+                                ...initialPlayerState,
+                                walkCycle: p.walkCycle, // Keep walk cycle to avoid visual jump
+                            };
+                        }
                     }
 
                     return {
@@ -191,7 +218,7 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
                     }
 
                     return { ...enemy };
-                }).filter(enemy => enemy.y < (gameAreaRef.current?.clientHeight ?? 800) + 200));
+                }).filter(enemy => enemy.y > DEATH_LEVEL));
 
                 // Projectile Logic
                 setProjectiles(currentProjectiles => {
@@ -226,7 +253,7 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
                 cancelAnimationFrame(gameLoopRef.current);
             }
         };
-    }, [isPaused, gameAreaRef]);
+    }, [isPaused, gameAreaRef, lives]);
 
     return {
         playerState,
@@ -238,5 +265,7 @@ export const useGameLoop = (gameAreaRef: React.RefObject<HTMLDivElement>) => {
         keys,
         triggerAttack,
         triggerJump,
+        lives,
+        isGameOver,
     };
 };
