@@ -75,8 +75,9 @@ export default function PlayPage() {
 
   const triggerAttack = () => {
     const playerX = playerState.current.x;
-    // La pistola está a la altura del torso/brazos
-    const playerY = window.innerHeight - 96 - (110 - 28 - 14 / 2);
+    // La pistola está a la altura del torso/brazos, aproximadamente a 60px de la parte superior del sprite de 110px de alto.
+    // 96px (plataforma) + (110px (alto del jugador) - 52px (aproximado desde arriba))
+    const playerY = window.innerHeight - (96 + 52); // Corrected Y position
     
     setProjectiles(prev => [
       ...prev,
@@ -330,5 +331,3 @@ export default function PlayPage() {
     </div>
   );
 }
-
-    
