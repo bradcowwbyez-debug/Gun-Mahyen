@@ -5,13 +5,17 @@ import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
 import { Pause, Play, RotateCw, Crosshair, ArrowUp } from 'lucide-react';
 
-const PLAYER_SPEED = 5;
+const PLAYER_SPEED = 1.2;
+const FRICTION = 0.85;
 const WALK_ANIMATION_SPEED = 0.2;
 const ENEMY_SPEED = 1;
 const PROJECTILE_SPEED = 15;
 const JUMP_FORCE = -15;
 const GRAVITY = 0.7;
 const RECOIL_FORCE = 5;
+const KNOCKBACK_FORCE = 15;
+const KNOCKBACK_LIFT = -5;
+
 
 // Simple Enemy Component
 const Enemy = ({ x, y, facingRight }: { x: number; y: number; facingRight: boolean }) => (
@@ -38,7 +42,7 @@ const Enemy = ({ x, y, facingRight }: { x: number; y: number; facingRight: boole
 const Projectile = ({ x, y }: { x: number; y: number }) => (
     <div 
         className="absolute w-2 h-1 bg-yellow-400 rounded-full"
-        style={{ left: `${x}px`, top: `${y}px` }}
+        style={{ left: `${x}px`, bottom: `${y}px` }}
     />
 );
 
@@ -52,8 +56,8 @@ export default function PlayPage() {
 
   // Enemies state
   const initialEnemies = () => [
-    { id: 1, x: 600, y: 96, vy: 0, facingRight: false, direction: -1, patrolRange: { start: 500, end: 700 } },
-    { id: 2, x: 800, y: 96, vy: 0, facingRight: false, direction: 1, patrolRange: { start: 750, end: 950 } },
+    { id: 1, x: 600, y: 0, vx: 0, vy: 0, facingRight: false, direction: -1, patrolRange: { start: 500, end: 700 }, isGrounded: true },
+    { id: 2, x: 800, y: 0, vx: 0, vy: 0, facingRight: false, direction: 1, patrolRange: { start: 750, end: 950 }, isGrounded: true },
   ];
   const [enemies, setEnemies] = useState(initialEnemies());
   
@@ -63,10 +67,12 @@ export default function PlayPage() {
 
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
+  const gameAreaRef = useRef<HTMLDivElement>(null);
+
 
   const playerState = useRef({
     x: 200,
-    y: 96,
+    y: 0,
     vx: 0,
     vy: 0,
     facingRight: true,
@@ -74,7 +80,7 @@ export default function PlayPage() {
   });
 
   const resetGame = () => {
-    playerState.current = { x: 200, y: 96, vx: 0, vy: 0, facingRight: true, isGrounded: true };
+    playerState.current = { x: 200, y: 0, vx: 0, vy: 0, facingRight: true, isGrounded: true };
     setIsPaused(false);
     setIsMoving(false);
     setWalkCycle(0);
@@ -84,15 +90,14 @@ export default function PlayPage() {
 
   const triggerAttack = () => {
     const playerX = playerState.current.x;
-    // La pistola está a la altura del torso/brazos
-    const gunHeight = playerState.current.y + 58; 
+    const gunY = playerState.current.y + 58; // Position from the ground
     
     setProjectiles(prev => [
       ...prev,
       {
         id: nextProjectileId.current++,
         x: playerX + (playerState.current.facingRight ? 35 : -35),
-        y: window.innerHeight - gunHeight,
+        y: gunY,
         direction: playerState.current.facingRight ? 1 : -1,
       }
     ]);
@@ -150,36 +155,33 @@ export default function PlayPage() {
         let moved = false;
         
         // Player Horizontal Movement
-        let horizontalInput = 0;
         if (keys.current['a'] || keys.current['arrowleft']) {
-            horizontalInput = -1;
+            playerState.current.vx -= PLAYER_SPEED;
             playerState.current.facingRight = false;
             moved = true;
         }
         if (keys.current['d'] || keys.current['arrowright']) {
-            horizontalInput = 1;
+            playerState.current.vx += PLAYER_SPEED;
             playerState.current.facingRight = true;
             moved = true;
         }
-        playerState.current.x += horizontalInput * PLAYER_SPEED;
 
         // Player Physics
-        playerState.current.x += playerState.current.vx;
-        playerState.current.vy += GRAVITY;
-        playerState.current.y += playerState.current.vy;
-
-        // Friction for recoil
-        playerState.current.vx *= 0.8; 
+        playerState.current.vx *= FRICTION;
         if (Math.abs(playerState.current.vx) < 0.1) playerState.current.vx = 0;
+        playerState.current.vy += GRAVITY;
+
+        playerState.current.x += playerState.current.vx;
+        playerState.current.y += playerState.current.vy;
+        playerState.current.isGrounded = false;
+
 
         // Platform collision
-        const platformY = 96;
-        if (playerState.current.y > platformY) {
-            playerState.current.y = platformY;
+        const GROUND_LEVEL = 96;
+        if (playerState.current.y > GROUND_LEVEL) {
+            playerState.current.y = GROUND_LEVEL;
             playerState.current.vy = 0;
             playerState.current.isGrounded = true;
-        } else {
-             playerState.current.isGrounded = false;
         }
         
         // This will trigger a re-render to update player position on screen
@@ -192,55 +194,66 @@ export default function PlayPage() {
           setWalkCycle(prev => prev + WALK_ANIMATION_SPEED);
         }
 
-        // Enemy AI Logic
+        // Enemy AI & Physics
         setEnemies(currentEnemies => currentEnemies.map(enemy => {
-          let newX = enemy.x + (enemy.direction * ENEMY_SPEED);
-          let newDirection = enemy.direction;
-          
-          if (newX < enemy.patrolRange.start) {
-            newX = enemy.patrolRange.start;
-            newDirection = 1;
-          } else if (newX > enemy.patrolRange.end) {
-            newX = enemy.patrolRange.end;
-            newDirection = -1;
-          }
-          
-          // Enemy Gravity (simple version)
-          let newY = enemy.y;
-          if (enemy.y > 96) {
-             newY = 96;
+          // AI Patrol logic
+          if (enemy.isGrounded) {
+             let newX = enemy.x + (enemy.direction * ENEMY_SPEED);
+              let newDirection = enemy.direction;
+              
+              if (newX < enemy.patrolRange.start) {
+                newX = enemy.patrolRange.start;
+                newDirection = 1;
+              } else if (newX > enemy.patrolRange.end) {
+                newX = enemy.patrolRange.end;
+                newDirection = -1;
+              }
+              enemy.x = newX;
+              enemy.direction = newDirection;
+              enemy.facingRight = newDirection === 1;
           }
 
-          return { ...enemy, x: newX, y: newY, direction: newDirection, facingRight: newDirection === 1 };
-        }));
+
+          // Enemy Physics
+          enemy.vx *= FRICTION;
+          if (Math.abs(enemy.vx) < 0.1) enemy.vx = 0;
+          enemy.vy += GRAVITY;
+
+          enemy.x += enemy.vx;
+          enemy.y += enemy.vy;
+          enemy.isGrounded = false;
+
+          if (enemy.y > GROUND_LEVEL) {
+             enemy.y = GROUND_LEVEL;
+             enemy.vy = 0;
+             enemy.isGrounded = true;
+          }
+
+          return { ...enemy };
+        }).filter(enemy => enemy.y < window.innerHeight + 200)); // Remove enemies that fall off screen
 
         // Projectile Logic
         setProjectiles(currentProjectiles => {
           const newProjectiles: typeof projectiles = [];
-          const hitEnemies = new Set<number>();
-
+          
           for (const p of currentProjectiles) {
             const newX = p.x + p.direction * PROJECTILE_SPEED;
             
             let hit = false;
-            for (const enemy of enemies) {
+            setEnemies(currentEnemies => currentEnemies.map(enemy => {
+                const enemyHeight = 110;
                 // Check X and Y collision
-                const enemyTop = window.innerHeight - (enemy.y + 110);
-                const enemyBottom = window.innerHeight - enemy.y;
-                if (Math.abs(newX - enemy.x) < 30 && p.y > enemyTop && p.y < enemyBottom) {
+                if (Math.abs(newX - enemy.x) < 30 && p.y > enemy.y && p.y < enemy.y + enemyHeight) {
                     hit = true;
-                    hitEnemies.add(enemy.id);
-                    break; 
+                    // Apply knockback
+                    return { ...enemy, vx: enemy.vx + (p.direction * KNOCKBACK_FORCE), vy: enemy.vy + KNOCKBACK_LIFT };
                 }
-            }
+                return enemy;
+            }));
 
-            if (!hit && newX > -5000 && newX < window.innerWidth + 5000) { 
+            if (!hit && newX > -5000 && newX < (gameAreaRef.current?.scrollWidth ?? 5000)) { 
                 newProjectiles.push({ ...p, x: newX });
             }
-          }
-          
-          if (hitEnemies.size > 0) {
-              setEnemies(currentEnemies => currentEnemies.filter(enemy => !hitEnemies.has(enemy.id)));
           }
 
           return newProjectiles;
@@ -256,7 +269,7 @@ export default function PlayPage() {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [isPaused]); // Minimal dependencies
+  }, [isPaused]); 
 
   const bodyBob = isMoving && playerState.current.isGrounded ? Math.sin(walkCycle * 2) * 2 : 0;
   const leg1Bob = isMoving && playerState.current.isGrounded ? Math.sin(walkCycle) * 6 : 0;
@@ -273,9 +286,12 @@ export default function PlayPage() {
     const renderHandle = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(renderHandle);
   }, []);
+  
+  const worldYPosition = window.innerHeight - 96;
 
   return (
     <div
+      ref={gameAreaRef}
       className="relative flex flex-col items-center justify-center min-h-screen text-white overflow-hidden"
       style={{
         backgroundImage: "url('/background.jpg')",
@@ -315,24 +331,25 @@ export default function PlayPage() {
       <div className="absolute inset-0" style={{ transform: `translateX(calc(50vw - ${playerState.current.x}px))` }}>
         {/* Plataforma del juego */}
         <div
-            className="absolute bottom-0 left-0 h-24"
+            className="absolute h-24"
             style={{
-            backgroundImage: "url('/platform.jpg')",
-            backgroundRepeat: 'repeat-x',
-            backgroundSize: 'auto 100%',
-            width: '100000px',
-            left: '-50000px'
+              backgroundImage: "url('/platform.jpg')",
+              backgroundRepeat: 'repeat-x',
+              backgroundSize: 'auto 100%',
+              width: '100000px',
+              left: '-50000px',
+              bottom: '0px'
             }}
         />
 
         {/* Render Enemies */}
         {enemies.map(enemy => (
-            <Enemy key={enemy.id} x={enemy.x} y={enemy.y} facingRight={enemy.facingRight} />
+            <Enemy key={enemy.id} x={enemy.x} y={96 - enemy.y} facingRight={enemy.facingRight} />
         ))}
         
         {/* Render Projectiles */}
         {projectiles.map(p => (
-          <Projectile key={p.id} x={p.x} y={p.y} />
+          <Projectile key={p.id} x={p.x} y={worldYPosition - p.y} />
         ))}
       </div>
 
@@ -344,7 +361,7 @@ export default function PlayPage() {
                 transform: `translateX(-50%) scaleX(${playerState.current.facingRight ? 1 : -1})`,
                 width: '60px',
                 height: '110px',
-                bottom: `${playerState.current.y + bodyBob}px`,
+                bottom: `${96 - playerState.current.y + bodyBob}px`,
                 transition: 'none', // Let JS handle position
             }}
         >
@@ -409,3 +426,5 @@ export default function PlayPage() {
     </div>
   );
 }
+
+    
