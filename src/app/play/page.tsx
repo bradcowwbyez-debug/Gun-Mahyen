@@ -21,7 +21,14 @@ export default function PlayPage() {
       </div>
 
       {/* Plataforma del juego */}
-      <div className="absolute bottom-0 left-0 w-full h-24 bg-zinc-800 border-t-4 border-zinc-600" />
+      <div
+        className="absolute bottom-0 left-0 w-full h-24"
+        style={{
+          backgroundImage: "url('/platform.jpg')",
+          backgroundRepeat: 'repeat-x',
+          backgroundSize: 'auto 100%',
+        }}
+      />
     </div>
   );
 }
