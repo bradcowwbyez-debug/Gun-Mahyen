@@ -3,7 +3,6 @@ import { Hero } from "@/components/hero";
 import { Features } from "@/components/features";
 import { WeaponShowcase } from "@/components/weapon-showcase";
 import { ArenaShowcase } from "@/components/arena-showcase";
-import { AiOpponentGenerator } from "@/components/ai-opponent-generator";
 import { MatchModes } from "@/components/match-modes";
 import { Footer } from "@/components/footer";
 
@@ -16,7 +15,6 @@ export default function Home() {
         <Features />
         <WeaponShowcase />
         <ArenaShowcase />
-        <AiOpponentGenerator />
         <MatchModes />
       </main>
       <Footer />
