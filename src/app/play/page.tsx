@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 export default function PlayPage() {
   return (
     <div
-      className="flex flex-col items-center justify-center min-h-screen text-white"
+      className="relative flex flex-col items-center justify-center min-h-screen text-white overflow-hidden"
       style={{
         backgroundImage: "url('/background.jpg')",
         backgroundSize: 'cover',
@@ -12,13 +12,16 @@ export default function PlayPage() {
         backgroundRepeat: 'no-repeat',
       }}
     >
-      <div className="text-center bg-black/50 p-8 rounded-lg">
+      <div className="absolute top-8 text-center bg-black/50 p-8 rounded-lg z-10">
         <h1 className="text-4xl font-bold font-headline">Escena del Juego 2D</h1>
-        <p className="mb-8 text-muted-foreground">Aquí es donde se renderizaría el juego 2D.</p>
+        <p className="mt-2 mb-4 text-muted-foreground">Aquí es donde se renderizaría el juego 2D.</p>
         <Link href="/">
           <Button variant="outline">Volver al Inicio</Button>
         </Link>
       </div>
+
+      {/* Plataforma del juego */}
+      <div className="absolute bottom-0 left-0 w-full h-24 bg-zinc-800 border-t-4 border-zinc-600" />
     </div>
   );
 }
