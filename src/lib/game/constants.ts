@@ -1,0 +1,11 @@
+export const PLAYER_SPEED = 1.2;
+export const FRICTION = 0.85;
+export const WALK_ANIMATION_SPEED = 0.2;
+export const ENEMY_SPEED = 1;
+export const PROJECTILE_SPEED = 15;
+export const JUMP_FORCE = 15;
+export const GRAVITY = -0.7;
+export const RECOIL_FORCE = 5;
+export const KNOCKBACK_FORCE = 15;
+export const KNOCKBACK_LIFT = 5;
+export const GROUND_LEVEL = 0;
