@@ -3,15 +3,12 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
-import { Pause, Play, RotateCw, Sword } from 'lucide-react';
+import { Pause, Play, RotateCw, Crosshair } from 'lucide-react';
 
 const PLAYER_SPEED = 5;
-const ATTACK_DURATION = 15; // in frames
-const ATTACK_REACH = 80; // how far the sword reaches
-const ATTACK_WIDTH = 50; // how wide the sword swings
-const ATTACK_SWING_ANGLE = 140;
 const WALK_ANIMATION_SPEED = 0.2;
 const ENEMY_SPEED = 1;
+const PROJECTILE_SPEED = 15;
 
 // Simple Enemy Component
 const Enemy = ({ x, facingRight }: { x: number; facingRight: boolean }) => (
@@ -34,17 +31,19 @@ const Enemy = ({ x, facingRight }: { x: number; facingRight: boolean }) => (
   </div>
 );
 
+// Projectile Component
+const Projectile = ({ x, y }: { x: number; y: number }) => (
+    <div 
+        className="absolute w-2 h-1 bg-yellow-400 rounded-full"
+        style={{ left: `${x}px`, top: `${y}px` }}
+    />
+);
+
 
 export default function PlayPage() {
   const [position, setPosition] = useState({ x: 200 }); // Start player somewhere in the world
   const [isPaused, setIsPaused] = useState(false);
-  const [facingRight, setFacingRight] = useState(true);
   
-  // Sword state
-  const [isAttacking, setIsAttacking] = useState(false);
-  const [attackCounter, setAttackCounter] = useState(0);
-  const [swordRotation, setSwordRotation] = useState(0);
-
   // Animation state
   const [isMoving, setIsMoving] = useState(false);
   const [walkCycle, setWalkCycle] = useState(0);
@@ -55,6 +54,10 @@ export default function PlayPage() {
     { id: 2, x: 800, facingRight: false, direction: 1, patrolRange: { start: 750, end: 950 } },
   ];
   const [enemies, setEnemies] = useState(initialEnemies);
+  
+  // Projectile state
+  const [projectiles, setProjectiles] = useState<{id: number, x: number, y: number, direction: number}[]>([]);
+  const nextProjectileId = useRef(0);
 
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
@@ -64,19 +67,25 @@ export default function PlayPage() {
     playerState.current = { x: 200, facingRight: true };
     setPosition({ x: 200 });
     setIsPaused(false);
-    setFacingRight(true);
-    setIsAttacking(false);
-    setAttackCounter(0);
     setIsMoving(false);
     setWalkCycle(0);
     setEnemies(initialEnemies());
+    setProjectiles([]);
   };
 
   const triggerAttack = () => {
-    if (!isAttacking) {
-      setIsAttacking(true);
-      setAttackCounter(0);
-    }
+    const playerX = playerState.current.x;
+    const playerY = window.innerHeight - 96 - 110/2; // Approximate vertical center of player
+    
+    setProjectiles(prev => [
+      ...prev,
+      {
+        id: nextProjectileId.current++,
+        x: playerX + (playerState.current.facingRight ? 30 : -30),
+        y: playerY,
+        direction: playerState.current.facingRight ? 1 : -1,
+      }
+    ]);
   };
 
   useEffect(() => {
@@ -105,7 +114,7 @@ export default function PlayPage() {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [isAttacking]); // Only re-bind on isAttacking change for triggerAttack closure
+  }, []); // Empty dependency array is fine here
 
   useEffect(() => {
     const gameLoop = () => {
@@ -114,18 +123,12 @@ export default function PlayPage() {
         
         if (keys.current['a'] || keys.current['arrowleft']) {
           playerState.current.x -= PLAYER_SPEED;
-          if (playerState.current.facingRight) {
-              playerState.current.facingRight = false;
-              setFacingRight(false);
-          }
+          playerState.current.facingRight = false;
           moved = true;
         }
         if (keys.current['d'] || keys.current['arrowright']) {
           playerState.current.x += PLAYER_SPEED;
-          if (!playerState.current.facingRight) {
-              playerState.current.facingRight = true;
-              setFacingRight(true);
-          }
+          playerState.current.facingRight = true;
           moved = true;
         }
         
@@ -152,32 +155,33 @@ export default function PlayPage() {
           return { ...enemy, x: newX, direction: newDirection, facingRight: newDirection === 1 };
         }));
 
-        // Attack Logic
-        if (isAttacking) {
-          const newCounter = attackCounter + 1;
+        // Projectile Logic
+        const newProjectiles: typeof projectiles = [];
+        const hitEnemies = new Set<number>();
+
+        for (const p of projectiles) {
+          const newX = p.x + p.direction * PROJECTILE_SPEED;
           
-          // Hit detection on a specific frame of the animation
-          if (newCounter === Math.floor(ATTACK_DURATION / 2)) {
-            const attackX = playerState.current.x + (playerState.current.facingRight ? ATTACK_REACH / 2 : -ATTACK_REACH / 2);
-            setEnemies(currentEnemies => currentEnemies.filter(enemy => {
-              const distance = Math.abs(enemy.x - attackX);
-              return distance > ATTACK_WIDTH / 2;
-            }));
+          let hit = false;
+          for (const enemy of enemies) {
+              if (Math.abs(newX - enemy.x) < 30 && Math.abs(p.y - (window.innerHeight - 96 - 55)) < 55) {
+                  hit = true;
+                  hitEnemies.add(enemy.id);
+                  break; 
+              }
           }
 
-          if (newCounter >= ATTACK_DURATION) {
-            setIsAttacking(false);
-            setAttackCounter(0);
-            setSwordRotation(0);
-          } else {
-            setAttackCounter(newCounter);
-            const swingProgress = newCounter / ATTACK_DURATION;
-            const angle = Math.sin(swingProgress * Math.PI) * ATTACK_SWING_ANGLE;
-            setSwordRotation(angle);
+          if (!hit && newX > 0 && newX < window.innerWidth + playerState.current.x) { // keep projectile if on screen
+              newProjectiles.push({ ...p, x: newX });
           }
-        } else {
-          setSwordRotation(0);
         }
+
+        setProjectiles(newProjectiles);
+        
+        if (hitEnemies.size > 0) {
+            setEnemies(currentEnemies => currentEnemies.filter(enemy => !hitEnemies.has(enemy.id)));
+        }
+
       }
       gameLoopRef.current = requestAnimationFrame(gameLoop);
     };
@@ -189,7 +193,7 @@ export default function PlayPage() {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [isPaused, isAttacking, attackCounter]);
+  }, [isPaused, projectiles, enemies]); // Rerun on pause, projectiles, and enemies state change
 
   const bodyBob = isMoving ? Math.sin(walkCycle * 2) * 2 : 0;
   const leg1Bob = isMoving ? Math.sin(walkCycle) * 6 : 0;
@@ -252,6 +256,13 @@ export default function PlayPage() {
             <Enemy key={enemy.id} x={enemy.x} facingRight={enemy.facingRight} />
         ))}
         
+        {/* Render Projectiles */}
+        {projectiles.map(p => {
+          // Adjust projectile position based on world scroll
+          const screenY = p.y;
+          return <Projectile key={p.id} x={p.x} y={screenY} />;
+        })}
+        
       </div>
 
        {/* Personaje Modular - RENDERED OUTSIDE THE MOVING WORLD */}
@@ -259,7 +270,7 @@ export default function PlayPage() {
             className="absolute z-10 transition-transform duration-100"
             style={{ 
                 left: `50%`,
-                transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
+                transform: `translateX(-50%) scaleX(${playerState.current.facingRight ? 1 : -1})`,
                 width: '60px',
                 height: '110px',
                 bottom: `${96 + bodyBob}px`
@@ -273,18 +284,11 @@ export default function PlayPage() {
             {/* Brazos */}
             <div className="absolute top-8 left-1/2 -translate-x-[120%] w-3 h-12 bg-primary/80 rounded-full" />
             <div className="absolute top-8 left-1/2 translate-x-[20%] w-3 h-12 bg-primary/80 rounded-full">
-                {/* Espada */}
-                <div
-                    className="absolute top-0 left-1/2 bg-gray-400 rounded-sm"
-                    style={{
-                        width: '6px',
-                        height: '50px',
-                        transformOrigin: 'bottom center',
-                        transform: `rotate(${swordRotation}deg)`,
-                        transition: isAttacking ? 'transform 0.05s linear' : 'transform 0.1s ease-out',
-                    }}
+                 {/* Pistola */}
+                 <div
+                    className="absolute top-1/2 -translate-y-1/2 left-0 w-8 h-4 bg-gray-600 rounded-sm"
                 >
-                    <div className="absolute -bottom-1 left-[-4px] w-4 h-2 bg-gray-600 rounded-sm" />
+                    <div className="absolute top-0 left-0 w-4 h-1 bg-gray-400" />
                 </div>
             </div>
             {/* Cabeza */}
@@ -318,7 +322,7 @@ export default function PlayPage() {
             onTouchStart={triggerAttack}
         >
           <div className="w-12 h-12 bg-white/40 rounded-full flex items-center justify-center">
-            <Sword className="h-8 w-8 text-white/80"/>
+            <Crosshair className="h-8 w-8 text-white/80"/>
           </div>
         </div>
       </div>
