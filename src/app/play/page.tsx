@@ -108,14 +108,28 @@ export default function PlayPage() {
         }}
       />
       
-      {/* Personaje */}
+      {/* Personaje Modular */}
       <div
-        className="absolute bottom-24 w-12 h-20 bg-primary rounded-t-md z-10"
+        className="absolute bottom-24 z-10"
         style={{ 
             left: '50%', 
-            transform: `translateX(-50%)` 
+            transform: `translateX(-50%)`,
+            width: '60px',
+            height: '110px',
         }}
-      />
+      >
+        {/* Cabeza */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-primary rounded-full" />
+        {/* Torso */}
+        <div className="absolute top-7 left-1/2 -translate-x-1/2 w-10 h-14 bg-primary rounded-md" />
+        {/* Brazos */}
+        <div className="absolute top-8 left-0 w-3 h-12 bg-primary/80 rounded-full" />
+        <div className="absolute top-8 right-0 w-3 h-12 bg-primary/80 rounded-full" />
+        {/* Piernas */}
+        <div className="absolute bottom-0 left-3 w-3 h-12 bg-primary/80 rounded-full" />
+        <div className="absolute bottom-0 right-3 w-3 h-12 bg-primary/80 rounded-full" />
+      </div>
+
 
       {/* Controles Virtuales */}
       <div className="absolute bottom-10 left-4 z-20 flex h-24 w-48">
