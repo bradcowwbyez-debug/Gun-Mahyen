@@ -13,7 +13,7 @@ const WALK_ANIMATION_SPEED = 0.2;
 // Simple Enemy Component
 const Enemy = ({ x, facingRight }: { x: number; facingRight: boolean }) => (
   <div
-    className="absolute bottom-24 z-10 transition-transform duration-100"
+    className="absolute bottom-24 z-10"
     style={{
       left: `${x}px`,
       transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
@@ -33,7 +33,7 @@ const Enemy = ({ x, facingRight }: { x: number; facingRight: boolean }) => (
 
 
 export default function PlayPage() {
-  const [position, setPosition] = useState({ x: 0 });
+  const [position, setPosition] = useState({ x: 200 }); // Start player somewhere in the world
   const [isPaused, setIsPaused] = useState(false);
   const [facingRight, setFacingRight] = useState(true);
   
@@ -56,7 +56,7 @@ export default function PlayPage() {
   const gameLoopRef = useRef<number>();
 
   const resetGame = () => {
-    setPosition({ x: 0 });
+    setPosition({ x: 200 });
     setIsPaused(false);
     setFacingRight(true);
     setIsAttacking(false);
@@ -164,7 +164,7 @@ export default function PlayPage() {
       style={{
         backgroundImage: "url('/background.jpg')",
         backgroundSize: 'cover',
-        backgroundPosition: `${-position.x * 0.1}px center`,
+        backgroundPosition: `calc(50% - ${position.x * 0.1}px) center`,
         backgroundRepeat: 'repeat-x',
       }}
     >
@@ -195,8 +195,8 @@ export default function PlayPage() {
         </div>
       )}
 
-      {/* Game World Container */}
-      <div className="absolute inset-0" style={{ transform: `translateX(${-position.x}px)` }}>
+      {/* Game World Container - The world moves, not the camera */}
+      <div className="absolute inset-0" style={{ transform: `translateX(calc(50vw - ${position.x}px))` }}>
         {/* Plataforma del juego */}
         <div
             className="absolute bottom-0 left-0 w-full h-24"
@@ -214,12 +214,15 @@ export default function PlayPage() {
         {enemies.map(enemy => (
             <Enemy key={enemy.id} x={enemy.x} facingRight={enemy.facingRight} />
         ))}
+        
+      </div>
 
-        {/* Personaje Modular */}
-        <div
-            className="absolute bottom-24 z-10 transition-transform duration-100"
+       {/* Personaje Modular - RENDERED OUTSIDE THE MOVING WORLD */}
+       <div
+            className="absolute z-10 transition-transform duration-100"
             style={{ 
-                left: `${position.x}px`,
+                // The player is always at the center of the viewport
+                left: `50%`,
                 transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
                 width: '60px',
                 height: '110px',
@@ -254,8 +257,6 @@ export default function PlayPage() {
                 <div className="absolute top-1/2 -translate-y-1/2 right-1 w-4 h-2 bg-black rounded-sm" />
             </div>
         </div>
-
-      </div>
 
 
       {/* Controles Virtuales */}
