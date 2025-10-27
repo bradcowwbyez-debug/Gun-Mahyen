@@ -12,9 +12,9 @@ export default function PlayPage() {
         backgroundRepeat: 'no-repeat',
       }}
     >
-      <div className="absolute top-8 text-center bg-black/50 p-8 rounded-lg z-10">
-        <h1 className="text-4xl font-bold font-headline">Escena del Juego 2D</h1>
-        <p className="mt-2 mb-4 text-muted-foreground">Aquí es donde se renderizaría el juego 2D.</p>
+      <div className="absolute top-8 text-center bg-black/50 p-4 rounded-lg z-10">
+        <h1 className="text-3xl font-bold font-headline">Escena del Juego 2D</h1>
+        <p className="mt-2 mb-4 text-sm text-muted-foreground">Aquí es donde se renderizaría el juego 2D.</p>
         <Link href="/">
           <Button variant="outline">Volver al Inicio</Button>
         </Link>
@@ -29,6 +29,18 @@ export default function PlayPage() {
           backgroundSize: 'auto 100%',
         }}
       />
+
+      {/* Controles Virtuales */}
+      <div className="absolute bottom-10 left-10 z-20">
+        <div className="w-24 h-24 bg-black/30 rounded-full flex items-center justify-center">
+          <div className="w-12 h-12 bg-white/40 rounded-full"></div>
+        </div>
+      </div>
+      <div className="absolute bottom-10 right-10 z-20">
+        <div className="w-24 h-24 bg-black/30 rounded-full flex items-center justify-center">
+          <div className="w-12 h-12 bg-white/40 rounded-full"></div>
+        </div>
+      </div>
     </div>
   );
 }
