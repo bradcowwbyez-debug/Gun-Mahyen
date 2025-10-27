@@ -118,16 +118,19 @@ export default function PlayPage() {
             height: '110px',
         }}
       >
-        {/* Cabeza */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-primary rounded-full" />
+        {/* Piernas */}
+        <div className="absolute bottom-0 left-1/2 -translate-x-[60%] w-3 h-12 bg-primary/80 rounded-full" />
+        <div className="absolute bottom-0 left-1/2 -translate-x-[40%] w-3 h-12 bg-primary/80 rounded-full" />
         {/* Torso */}
         <div className="absolute top-7 left-1/2 -translate-x-1/2 w-10 h-14 bg-primary rounded-md" />
         {/* Brazos */}
-        <div className="absolute top-8 left-0 w-3 h-12 bg-primary/80 rounded-full" />
-        <div className="absolute top-8 right-0 w-3 h-12 bg-primary/80 rounded-full" />
-        {/* Piernas */}
-        <div className="absolute bottom-0 left-3 w-3 h-12 bg-primary/80 rounded-full" />
-        <div className="absolute bottom-0 right-3 w-3 h-12 bg-primary/80 rounded-full" />
+        <div className="absolute top-8 left-1/2 -translate-x-[120%] w-3 h-12 bg-primary/80 rounded-full" />
+        <div className="absolute top-8 left-1/2 -translate-x-[-20%] w-3 h-12 bg-primary/80 rounded-full" />
+        {/* Cabeza */}
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-primary rounded-full">
+            {/* Ojo/Visor */}
+            <div className="absolute top-1/2 -translate-y-1/2 right-1 w-4 h-2 bg-black rounded-sm" />
+        </div>
       </div>
 
 
