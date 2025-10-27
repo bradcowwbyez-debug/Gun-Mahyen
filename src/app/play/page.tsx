@@ -75,13 +75,14 @@ export default function PlayPage() {
 
   const triggerAttack = () => {
     const playerX = playerState.current.x;
-    const playerY = window.innerHeight - 96 - 110/2; // Approximate vertical center of player
+    // La pistola está a la altura del torso/brazos
+    const playerY = window.innerHeight - 96 - (110 - 28 - 14 / 2);
     
     setProjectiles(prev => [
       ...prev,
       {
         id: nextProjectileId.current++,
-        x: playerX + (playerState.current.facingRight ? 30 : -30),
+        x: playerX + (playerState.current.facingRight ? 35 : -35),
         y: playerY,
         direction: playerState.current.facingRight ? 1 : -1,
       }
@@ -329,3 +330,5 @@ export default function PlayPage() {
     </div>
   );
 }
+
+    
