@@ -3,17 +3,27 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
+import { Pause, Play, RotateCw } from 'lucide-react';
 
 const PLAYER_SPEED = 5;
-const PLATFORM_HEIGHT = 96; // 24 * 4 = 96px
 
 export default function PlayPage() {
   const [position, setPosition] = useState({ x: 0 });
+  const [isPaused, setIsPaused] = useState(false);
   const keys = useRef<{ [key: string]: boolean }>({});
   const playerRef = useRef<HTMLDivElement>(null);
+  const gameLoopRef = useRef<number>();
+
+  const resetGame = () => {
+    setPosition({ x: 0 });
+    setIsPaused(false);
+  };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsPaused(prev => !prev);
+      }
       keys.current[e.key.toLowerCase()] = true;
     };
 
@@ -24,30 +34,30 @@ export default function PlayPage() {
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
 
-    let animationFrameId: number;
-
     const gameLoop = () => {
-      setPosition(prevPosition => {
-        let newX = prevPosition.x;
-        if (keys.current['a'] || keys.current['arrowleft']) {
-          newX -= PLAYER_SPEED;
-        }
-        if (keys.current['d'] || keys.current['arrowright']) {
-          newX += PLAYER_SPEED;
-        }
+      if (!isPaused) {
+        setPosition(prevPosition => {
+          let newX = prevPosition.x;
+          if (keys.current['a'] || keys.current['arrowleft']) {
+            newX -= PLAYER_SPEED;
+          }
+          if (keys.current['d'] || keys.current['arrowright']) {
+            newX += PLAYER_SPEED;
+          }
 
-        // Limitar el movimiento a los bordes de la pantalla
-        if (playerRef.current) {
+          // Limitar el movimiento a los bordes de la pantalla
+          if (playerRef.current) {
             const playerWidth = playerRef.current.offsetWidth;
             const screenWidth = window.innerWidth;
             const minX = -screenWidth / 2 + playerWidth / 2;
             const maxX = screenWidth / 2 - playerWidth / 2;
             newX = Math.max(minX, Math.min(newX, maxX));
-        }
+          }
 
-        return { x: newX };
-      });
-      animationFrameId = requestAnimationFrame(gameLoop);
+          return { x: newX };
+        });
+      }
+      gameLoopRef.current = requestAnimationFrame(gameLoop);
     };
 
     gameLoop();
@@ -55,9 +65,11 @@ export default function PlayPage() {
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
-      cancelAnimationFrame(animationFrameId);
+      if (gameLoopRef.current) {
+        cancelAnimationFrame(gameLoopRef.current);
+      }
     };
-  }, []);
+  }, [isPaused]);
 
   return (
     <div
@@ -69,13 +81,32 @@ export default function PlayPage() {
         backgroundRepeat: 'no-repeat',
       }}
     >
-      <div className="absolute top-8 text-center bg-black/50 p-4 rounded-lg z-10">
-        <h1 className="text-3xl font-bold font-headline">Escena del Juego 2D</h1>
-        <p className="mt-2 mb-4 text-sm text-muted-foreground">Usa las teclas A/D o las flechas para moverte.</p>
-        <Link href="/">
-          <Button variant="outline">Volver al Inicio</Button>
-        </Link>
+      <div className="absolute top-4 right-4 z-30">
+        <Button variant="outline" size="icon" onClick={() => setIsPaused(true)}>
+          <Pause className="h-6 w-6" />
+        </Button>
       </div>
+
+      {isPaused && (
+        <div className="absolute inset-0 bg-black/70 flex flex-col items-center justify-center z-50">
+          <div className="bg-card p-8 rounded-lg text-card-foreground text-center">
+            <h2 className="text-4xl font-headline mb-6">Pausa</h2>
+            <div className="flex flex-col gap-4">
+              <Button onClick={() => setIsPaused(false)} size="lg">
+                <Play className="mr-2" />
+                Reanudar
+              </Button>
+              <Button onClick={resetGame} variant="secondary" size="lg">
+                 <RotateCw className="mr-2" />
+                Reiniciar
+              </Button>
+              <Link href="/">
+                <Button variant="outline" size="lg" className="w-full">Volver al Inicio</Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Plataforma del juego */}
       <div
