@@ -7,8 +7,11 @@ import { Pause, Play, RotateCw, Sword } from 'lucide-react';
 
 const PLAYER_SPEED = 5;
 const ATTACK_DURATION = 15; // in frames
+const ATTACK_REACH = 80; // how far the sword reaches
+const ATTACK_WIDTH = 50; // how wide the sword swings
 const ATTACK_SWING_ANGLE = 140;
 const WALK_ANIMATION_SPEED = 0.2;
+const ENEMY_SPEED = 1;
 
 // Simple Enemy Component
 const Enemy = ({ x, facingRight }: { x: number; facingRight: boolean }) => (
@@ -47,10 +50,11 @@ export default function PlayPage() {
   const [walkCycle, setWalkCycle] = useState(0);
 
   // Enemies state
-  const [enemies, setEnemies] = useState([
-    { id: 1, x: 600, facingRight: false },
-    { id: 2, x: 800, facingRight: false },
-  ]);
+  const initialEnemies = () => [
+    { id: 1, x: 600, facingRight: false, direction: -1, patrolRange: { start: 500, end: 700 } },
+    { id: 2, x: 800, facingRight: false, direction: 1, patrolRange: { start: 750, end: 950 } },
+  ];
+  const [enemies, setEnemies] = useState(initialEnemies);
 
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
@@ -63,10 +67,7 @@ export default function PlayPage() {
     setAttackCounter(0);
     setIsMoving(false);
     setWalkCycle(0);
-    setEnemies([
-      { id: 1, x: 600, facingRight: false },
-      { id: 2, x: 800, facingRight: false },
-    ]);
+    setEnemies(initialEnemies());
   };
 
   const triggerAttack = () => {
@@ -98,42 +99,65 @@ export default function PlayPage() {
     const gameLoop = () => {
       if (!isPaused) {
         let moved = false;
-        // Player Movement
-        setPosition(prevPosition => {
-          let newX = prevPosition.x;
-          if (keys.current['a'] || keys.current['arrowleft']) {
-            newX -= PLAYER_SPEED;
-            setFacingRight(false);
-            moved = true;
-          }
-          if (keys.current['d'] || keys.current['arrowright']) {
-            newX += PLAYER_SPEED;
-            setFacingRight(true);
-            moved = true;
-          }
-          return { x: newX };
-        });
+        let playerNewX = position.x;
+        
+        if (keys.current['a'] || keys.current['arrowleft']) {
+          playerNewX -= PLAYER_SPEED;
+          setFacingRight(false);
+          moved = true;
+        }
+        if (keys.current['d'] || keys.current['arrowright']) {
+          playerNewX += PLAYER_SPEED;
+          setFacingRight(true);
+          moved = true;
+        }
+        
+        setPosition({ x: playerNewX });
         setIsMoving(moved);
 
-        // Walk animation
         if(moved) {
           setWalkCycle(prev => prev + WALK_ANIMATION_SPEED);
         }
 
-        // Attack Animation Logic
+        // Enemy AI Logic
+        setEnemies(currentEnemies => currentEnemies.map(enemy => {
+          let newX = enemy.x + (enemy.direction * ENEMY_SPEED);
+          let newDirection = enemy.direction;
+          
+          if (newX < enemy.patrolRange.start) {
+            newX = enemy.patrolRange.start;
+            newDirection = 1;
+          } else if (newX > enemy.patrolRange.end) {
+            newX = enemy.patrolRange.end;
+            newDirection = -1;
+          }
+          
+          return { ...enemy, x: newX, direction: newDirection, facingRight: newDirection === 1 };
+        }));
+
+        // Attack Logic
         if (isAttacking) {
-            setAttackCounter(prev => {
-                const newCounter = prev + 1;
-                if (newCounter >= ATTACK_DURATION) {
-                    setIsAttacking(false);
-                    return 0;
-                }
-                // Simple swing animation: down and up
-                const swingProgress = newCounter / ATTACK_DURATION; // 0 to 1
-                const angle = Math.sin(swingProgress * Math.PI) * ATTACK_SWING_ANGLE;
-                setSwordRotation(angle);
-                return newCounter;
-            });
+          const newCounter = attackCounter + 1;
+          
+          // Hit detection on a specific frame of the animation
+          if (newCounter === Math.floor(ATTACK_DURATION / 2)) {
+            const attackX = playerNewX + (facingRight ? ATTACK_REACH / 2 : -ATTACK_REACH / 2);
+            setEnemies(currentEnemies => currentEnemies.filter(enemy => {
+              const distance = Math.abs(enemy.x - attackX);
+              return distance > ATTACK_WIDTH / 2;
+            }));
+          }
+
+          if (newCounter >= ATTACK_DURATION) {
+            setIsAttacking(false);
+            setAttackCounter(0);
+            setSwordRotation(0);
+          } else {
+            setAttackCounter(newCounter);
+            const swingProgress = newCounter / ATTACK_DURATION;
+            const angle = Math.sin(swingProgress * Math.PI) * ATTACK_SWING_ANGLE;
+            setSwordRotation(angle);
+          }
         } else {
           setSwordRotation(0);
         }
@@ -150,9 +174,8 @@ export default function PlayPage() {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [isPaused, isAttacking]);
+  }, [isPaused, isAttacking, position, attackCounter, facingRight]);
 
-  // Animation Calculations
   const bodyBob = isMoving ? Math.sin(walkCycle * 2) * 2 : 0;
   const leg1Bob = isMoving ? Math.sin(walkCycle) * 6 : 0;
   const leg2Bob = isMoving ? Math.sin(walkCycle + Math.PI) * 6 : 0;
@@ -204,7 +227,6 @@ export default function PlayPage() {
             backgroundImage: "url('/platform.jpg')",
             backgroundRepeat: 'repeat-x',
             backgroundSize: 'auto 100%',
-            // We set a massive width and adjust position to make it feel infinite
             width: '100000px',
             left: '-50000px'
             }}
@@ -221,7 +243,6 @@ export default function PlayPage() {
        <div
             className="absolute z-10 transition-transform duration-100"
             style={{ 
-                // The player is always at the center of the viewport
                 left: `50%`,
                 transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
                 width: '60px',
@@ -245,7 +266,7 @@ export default function PlayPage() {
                         height: '50px',
                         transformOrigin: 'bottom center',
                         transform: `rotate(${swordRotation}deg)`,
-                        transition: 'transform 0.1s ease-out',
+                        transition: isAttacking ? 'transform 0.05s linear' : 'transform 0.1s ease-out',
                     }}
                 >
                     <div className="absolute -bottom-1 left-[-4px] w-4 h-2 bg-gray-600 rounded-sm" />
