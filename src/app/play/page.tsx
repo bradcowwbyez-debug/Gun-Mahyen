@@ -58,8 +58,10 @@ export default function PlayPage() {
 
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
+  const playerState = useRef({ x: 200, facingRight: true });
 
   const resetGame = () => {
+    playerState.current = { x: 200, facingRight: true };
     setPosition({ x: 200 });
     setIsPaused(false);
     setFacingRight(true);
@@ -96,23 +98,38 @@ export default function PlayPage() {
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
 
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keyup', handleKeyUp);
+      if (gameLoopRef.current) {
+        cancelAnimationFrame(gameLoopRef.current);
+      }
+    };
+  }, [isAttacking]); // Only re-bind on isAttacking change for triggerAttack closure
+
+  useEffect(() => {
     const gameLoop = () => {
       if (!isPaused) {
         let moved = false;
-        let playerNewX = position.x;
         
         if (keys.current['a'] || keys.current['arrowleft']) {
-          playerNewX -= PLAYER_SPEED;
-          setFacingRight(false);
+          playerState.current.x -= PLAYER_SPEED;
+          if (playerState.current.facingRight) {
+              playerState.current.facingRight = false;
+              setFacingRight(false);
+          }
           moved = true;
         }
         if (keys.current['d'] || keys.current['arrowright']) {
-          playerNewX += PLAYER_SPEED;
-          setFacingRight(true);
+          playerState.current.x += PLAYER_SPEED;
+          if (!playerState.current.facingRight) {
+              playerState.current.facingRight = true;
+              setFacingRight(true);
+          }
           moved = true;
         }
         
-        setPosition({ x: playerNewX });
+        setPosition({ x: playerState.current.x });
         setIsMoving(moved);
 
         if(moved) {
@@ -141,7 +158,7 @@ export default function PlayPage() {
           
           // Hit detection on a specific frame of the animation
           if (newCounter === Math.floor(ATTACK_DURATION / 2)) {
-            const attackX = playerNewX + (facingRight ? ATTACK_REACH / 2 : -ATTACK_REACH / 2);
+            const attackX = playerState.current.x + (playerState.current.facingRight ? ATTACK_REACH / 2 : -ATTACK_REACH / 2);
             setEnemies(currentEnemies => currentEnemies.filter(enemy => {
               const distance = Math.abs(enemy.x - attackX);
               return distance > ATTACK_WIDTH / 2;
@@ -165,16 +182,14 @@ export default function PlayPage() {
       gameLoopRef.current = requestAnimationFrame(gameLoop);
     };
 
-    gameLoop();
+    gameLoopRef.current = requestAnimationFrame(gameLoop);
 
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
       if (gameLoopRef.current) {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [isPaused, isAttacking, position, attackCounter, facingRight]);
+  }, [isPaused, isAttacking, attackCounter]);
 
   const bodyBob = isMoving ? Math.sin(walkCycle * 2) * 2 : 0;
   const leg1Bob = isMoving ? Math.sin(walkCycle) * 6 : 0;
