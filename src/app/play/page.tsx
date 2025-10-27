@@ -3,25 +3,49 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
-import { Pause, Play, RotateCw } from 'lucide-react';
+import { Pause, Play, RotateCw, Sword } from 'lucide-react';
 
 const PLAYER_SPEED = 5;
+const ATTACK_DURATION = 15; // in frames
+const ATTACK_SWING_ANGLE = 140;
 
 export default function PlayPage() {
   const [position, setPosition] = useState({ x: 0 });
   const [isPaused, setIsPaused] = useState(false);
+  const [facingRight, setFacingRight] = useState(true);
+  
+  // Sword state
+  const [isAttacking, setIsAttacking] = useState(false);
+  const [attackCounter, setAttackCounter] = useState(0);
+  const [swordRotation, setSwordRotation] = useState(0);
+
+
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
 
   const resetGame = () => {
     setPosition({ x: 0 });
     setIsPaused(false);
+    setFacingRight(true);
+    setIsAttacking(false);
+    setAttackCounter(0);
+  };
+
+  const triggerAttack = () => {
+    if (!isAttacking) {
+      setIsAttacking(true);
+      setAttackCounter(0);
+    }
   };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsPaused(prev => !prev);
+      }
+      if (e.code === 'Space' || e.key === ' ') {
+        e.preventDefault();
+        triggerAttack();
       }
       keys.current[e.key.toLowerCase()] = true;
     };
@@ -35,16 +59,40 @@ export default function PlayPage() {
 
     const gameLoop = () => {
       if (!isPaused) {
+        // Player Movement
         setPosition(prevPosition => {
           let newX = prevPosition.x;
+          let moved = false;
           if (keys.current['a'] || keys.current['arrowleft']) {
             newX -= PLAYER_SPEED;
+            setFacingRight(false);
+            moved = true;
           }
           if (keys.current['d'] || keys.current['arrowright']) {
             newX += PLAYER_SPEED;
+            setFacingRight(true);
+            moved = true;
           }
           return { x: newX };
         });
+
+        // Attack Animation Logic
+        if (isAttacking) {
+            setAttackCounter(prev => {
+                const newCounter = prev + 1;
+                if (newCounter >= ATTACK_DURATION) {
+                    setIsAttacking(false);
+                    return 0;
+                }
+                // Simple swing animation: down and up
+                const swingProgress = newCounter / ATTACK_DURATION; // 0 to 1
+                const angle = Math.sin(swingProgress * Math.PI) * ATTACK_SWING_ANGLE;
+                setSwordRotation(angle);
+                return newCounter;
+            });
+        } else {
+          setSwordRotation(0);
+        }
       }
       gameLoopRef.current = requestAnimationFrame(gameLoop);
     };
@@ -110,10 +158,10 @@ export default function PlayPage() {
       
       {/* Personaje Modular */}
       <div
-        className="absolute bottom-24 z-10"
+        className="absolute bottom-24 z-10 transition-transform duration-100"
         style={{ 
             left: '50%', 
-            transform: `translateX(-50%)`,
+            transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
             width: '60px',
             height: '110px',
         }}
@@ -125,7 +173,21 @@ export default function PlayPage() {
         <div className="absolute top-7 left-1/2 -translate-x-1/2 w-10 h-14 bg-primary rounded-md" />
         {/* Brazos */}
         <div className="absolute top-8 left-1/2 -translate-x-[120%] w-3 h-12 bg-primary/80 rounded-full" />
-        <div className="absolute top-8 left-1/2 -translate-x-[-20%] w-3 h-12 bg-primary/80 rounded-full" />
+        <div className="absolute top-8 left-1/2 translate-x-[20%] w-3 h-12 bg-primary/80 rounded-full">
+            {/* Espada */}
+            <div
+                className="absolute top-0 left-1/2 bg-gray-400 rounded-sm"
+                style={{
+                    width: '6px',
+                    height: '50px',
+                    transformOrigin: 'bottom center',
+                    transform: `rotate(${swordRotation}deg)`,
+                    transition: 'transform 0.1s ease-out',
+                }}
+            >
+                <div className="absolute -bottom-1 left-[-4px] w-4 h-2 bg-gray-600 rounded-sm" />
+            </div>
+        </div>
         {/* Cabeza */}
         <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-primary rounded-full">
             {/* Ojo/Visor */}
@@ -137,14 +199,14 @@ export default function PlayPage() {
       {/* Controles Virtuales */}
       <div className="absolute bottom-10 left-4 z-20 flex h-24 w-48">
         <div 
-          className="w-1/2 h-full bg-black/30 rounded-l-full flex items-center justify-center"
+          className="w-1/2 h-full bg-black/30 rounded-l-full flex items-center justify-center active:bg-white/30"
           onTouchStart={() => keys.current['a'] = true}
           onTouchEnd={() => keys.current['a'] = false}
         >
           <div className="w-12 h-12 bg-white/40 rounded-full opacity-50"></div>
         </div>
          <div 
-          className="w-1/2 h-full bg-black/30 rounded-r-full flex items-center justify-center"
+          className="w-1/2 h-full bg-black/30 rounded-r-full flex items-center justify-center active:bg-white/30"
           onTouchStart={() => keys.current['d'] = true}
           onTouchEnd={() => keys.current['d'] = false}
         >
@@ -152,8 +214,13 @@ export default function PlayPage() {
         </div>
       </div>
       <div className="absolute bottom-10 right-10 z-20">
-        <div className="w-24 h-24 bg-black/30 rounded-full flex items-center justify-center">
-          <div className="w-12 h-12 bg-white/40 rounded-full"></div>
+        <div 
+            className="w-24 h-24 bg-black/30 rounded-full flex items-center justify-center active:bg-white/30"
+            onTouchStart={triggerAttack}
+        >
+          <div className="w-12 h-12 bg-white/40 rounded-full flex items-center justify-center">
+            <Sword className="h-8 w-8 text-white/80"/>
+          </div>
         </div>
       </div>
     </div>
