@@ -45,7 +45,6 @@ export default function PlayPage() {
             newX += PLAYER_SPEED;
           }
 
-          // Limitar el movimiento a los bordes de la pantalla
           if (playerRef.current) {
             const playerWidth = playerRef.current.offsetWidth;
             const screenWidth = window.innerWidth;
@@ -129,9 +128,20 @@ export default function PlayPage() {
       />
 
       {/* Controles Virtuales */}
-      <div className="absolute bottom-10 left-10 z-20">
-        <div className="w-24 h-24 bg-black/30 rounded-full flex items-center justify-center">
-          <div className="w-12 h-12 bg-white/40 rounded-full"></div>
+      <div className="absolute bottom-10 left-4 z-20 flex h-24 w-48">
+        <div 
+          className="w-1/2 h-full bg-black/30 rounded-l-full flex items-center justify-center"
+          onTouchStart={() => keys.current['a'] = true}
+          onTouchEnd={() => keys.current['a'] = false}
+        >
+          <div className="w-12 h-12 bg-white/40 rounded-full opacity-50"></div>
+        </div>
+         <div 
+          className="w-1/2 h-full bg-black/30 rounded-r-full flex items-center justify-center"
+          onTouchStart={() => keys.current['d'] = true}
+          onTouchEnd={() => keys.current['d'] = false}
+        >
+          <div className="w-12 h-12 bg-white/40 rounded-full opacity-50"></div>
         </div>
       </div>
       <div className="absolute bottom-10 right-10 z-20">
