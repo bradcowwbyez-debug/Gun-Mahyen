@@ -149,8 +149,7 @@ export default function PlayPage() {
   }, [isPaused]); 
 
   useEffect(() => {
-    let lastTime = 0;
-    const gameLoop = (timestamp: number) => {
+    const gameLoop = () => {
       if (!isPaused) {
         let moved = false;
         
@@ -230,7 +229,7 @@ export default function PlayPage() {
           }
 
           return { ...enemy };
-        }).filter(enemy => enemy.y < window.innerHeight + 200)); // Remove enemies that fall off screen
+        }).filter(enemy => enemy.y < (worldYPosition ?? window.innerHeight) + 200)); // Remove enemies that fall off screen
 
         // Projectile Logic
         setProjectiles(currentProjectiles => {
@@ -287,7 +286,11 @@ export default function PlayPage() {
     return () => cancelAnimationFrame(renderHandle);
   }, []);
   
-  const worldYPosition = window.innerHeight - 96;
+  const [worldYPosition, setWorldYPosition] = useState<number | null>(null);
+
+  useEffect(() => {
+    setWorldYPosition(window.innerHeight - 96);
+  }, []);
 
   return (
     <div
@@ -348,7 +351,7 @@ export default function PlayPage() {
         ))}
         
         {/* Render Projectiles */}
-        {projectiles.map(p => (
+        {worldYPosition !== null && projectiles.map(p => (
           <Projectile key={p.id} x={p.x} y={worldYPosition - p.y} />
         ))}
       </div>
@@ -426,5 +429,3 @@ export default function PlayPage() {
     </div>
   );
 }
-
-    
