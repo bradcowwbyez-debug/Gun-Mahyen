@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "weapon-1",
+      "description": "A cartoonish, chunky shotgun.",
+      "imageUrl": "https://images.unsplash.com/photo-1564146324834-82cc7ca78257?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxjYXJ0b29uJTIwc2hvdGd1bnxlbnwwfHx8fDE3NjE1ODA4NTZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "cartoon shotgun"
+    },
+    {
+      "id": "weapon-2",
+      "description": "A sleek, futuristic rocket launcher.",
+      "imageUrl": "https://images.unsplash.com/photo-1721351687711-e3e3c78c5f15?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw2fHxjYXJ0b29uJTIwcm9ja2V0JTIwbGF1bmNoZXJ8ZW58MHx8fHwxNzYxNTgwODU1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "cartoon rocket launcher"
+    },
+    {
+      "id": "weapon-3",
+      "description": "A rapid-fire, sci-fi assault rifle.",
+      "imageUrl": "https://images.unsplash.com/photo-1649193213920-063335c74222?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw5fHxjYXJ0b29uJTIwcmlmbGV8ZW58MHx8fHwxNzYxNTgwODU1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "cartoon rifle"
+    },
+    {
+      "id": "arena-1",
+      "description": "A multi-level industrial arena with pipes and platforms.",
+      "imageUrl": "https://images.unsplash.com/photo-1632127262892-47b58fb84735?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwzfHxnYW1lJTIwYXJlbmElMjBwbGF0Zm9ybXxlbnwwfHx8fDE3NjE1ODA4NTZ8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "game arena platform"
+    },
+    {
+      "id": "arena-2",
+      "description": "A space station arena with low gravity and floating debris.",
+      "imageUrl": "https://images.unsplash.com/photo-1652145595413-0a79398e5888?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHwxMHx8c3BhY2UlMjBzdGF0aW9uJTIwaW50ZXJpb3J8ZW58MHx8fHwxNzYxNTgwODU1fDA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "space station interior"
+    },
+    {
+      "id": "arena-3",
+      "description": "A volcanic arena with rising lava and crumbling platforms.",
+      "imageUrl": "https://images.unsplash.com/photo-1663408807461-da2134c4726c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3NDE5ODJ8MHwxfHNlYXJjaHw0fHx2b2xjYW5vJTIwbGF2YXxlbnwwfHx8fDE3NjE1Nzk4NTl8MA&ixlib=rb-4.1.0&q=80&w=1080",
+      "imageHint": "volcano lava"
+    }
+  ]
 }
