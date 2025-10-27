@@ -10,11 +10,11 @@ const FRICTION = 0.85;
 const WALK_ANIMATION_SPEED = 0.2;
 const ENEMY_SPEED = 1;
 const PROJECTILE_SPEED = 15;
-const JUMP_FORCE = -15;
-const GRAVITY = 0.7;
+const JUMP_FORCE = 15;
+const GRAVITY = -0.7;
 const RECOIL_FORCE = 5;
 const KNOCKBACK_FORCE = 15;
-const KNOCKBACK_LIFT = -5;
+const KNOCKBACK_LIFT = 5;
 
 
 // Simple Enemy Component
@@ -90,7 +90,7 @@ export default function PlayPage() {
 
   const triggerAttack = () => {
     const playerX = playerState.current.x;
-    const gunY = playerState.current.y + 58; // Position from the ground
+    const gunY = playerState.current.y + 58;
     
     setProjectiles(prev => [
       ...prev,
@@ -176,8 +176,8 @@ export default function PlayPage() {
 
 
         // Platform collision
-        const GROUND_LEVEL = 96;
-        if (playerState.current.y > GROUND_LEVEL) {
+        const GROUND_LEVEL = 0;
+        if (playerState.current.y < GROUND_LEVEL) {
             playerState.current.y = GROUND_LEVEL;
             playerState.current.vy = 0;
             playerState.current.isGrounded = true;
@@ -222,14 +222,14 @@ export default function PlayPage() {
           enemy.y += enemy.vy;
           enemy.isGrounded = false;
 
-          if (enemy.y > GROUND_LEVEL) {
+          if (enemy.y < GROUND_LEVEL) {
              enemy.y = GROUND_LEVEL;
              enemy.vy = 0;
              enemy.isGrounded = true;
           }
 
           return { ...enemy };
-        }).filter(enemy => enemy.y < (worldYPosition ?? window.innerHeight) + 200)); // Remove enemies that fall off screen
+        }).filter(enemy => enemy.y < window.innerHeight + 200)); // Remove enemies that fall off screen
 
         // Projectile Logic
         setProjectiles(currentProjectiles => {
@@ -286,11 +286,6 @@ export default function PlayPage() {
     return () => cancelAnimationFrame(renderHandle);
   }, []);
   
-  const [worldYPosition, setWorldYPosition] = useState<number | null>(null);
-
-  useEffect(() => {
-    setWorldYPosition(window.innerHeight - 96);
-  }, []);
 
   return (
     <div
@@ -347,12 +342,12 @@ export default function PlayPage() {
 
         {/* Render Enemies */}
         {enemies.map(enemy => (
-            <Enemy key={enemy.id} x={enemy.x} y={96 - enemy.y} facingRight={enemy.facingRight} />
+            <Enemy key={enemy.id} x={enemy.x} y={96 + enemy.y} facingRight={enemy.facingRight} />
         ))}
         
         {/* Render Projectiles */}
-        {worldYPosition !== null && projectiles.map(p => (
-          <Projectile key={p.id} x={p.x} y={worldYPosition - p.y} />
+        {projectiles.map(p => (
+          <Projectile key={p.id} x={p.x} y={p.y} />
         ))}
       </div>
 
@@ -364,7 +359,7 @@ export default function PlayPage() {
                 transform: `translateX(-50%) scaleX(${playerState.current.facingRight ? 1 : -1})`,
                 width: '60px',
                 height: '110px',
-                bottom: `${96 - playerState.current.y + bodyBob}px`,
+                bottom: `${96 + playerState.current.y + bodyBob}px`,
                 transition: 'none', // Let JS handle position
             }}
         >
@@ -392,16 +387,16 @@ export default function PlayPage() {
 
 
       {/* Controles Virtuales */}
-      <div className="absolute bottom-10 left-4 z-20 flex h-24 w-48">
+      <div className="absolute bottom-10 left-4 z-20 flex h-24 w-48 bg-black/30 rounded-full">
         <div 
-          className="w-1/2 h-full bg-black/30 rounded-l-full flex items-center justify-center active:bg-white/30"
+          className="w-1/2 h-full flex items-center justify-center active:bg-white/30 rounded-l-full"
           onTouchStart={() => keys.current['a'] = true}
           onTouchEnd={() => keys.current['a'] = false}
         >
           <div className="w-12 h-12 bg-white/40 rounded-full opacity-50"></div>
         </div>
          <div 
-          className="w-1/2 h-full bg-black/30 rounded-r-full flex items-center justify-center active:bg-white/30"
+          className="w-1/2 h-full flex items-center justify-center active:bg-white/30 rounded-r-full"
           onTouchStart={() => keys.current['d'] = true}
           onTouchEnd={() => keys.current['d'] = false}
         >
