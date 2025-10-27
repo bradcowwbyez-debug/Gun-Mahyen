@@ -29,6 +29,12 @@ export default function PlayPage() {
           backgroundSize: 'auto 100%',
         }}
       />
+      
+      {/* Personaje */}
+      <div
+        className="absolute bottom-24 w-12 h-20 bg-primary rounded-t-md z-10"
+        style={{ left: '50%', transform: 'translateX(-50%)' }}
+      />
 
       {/* Controles Virtuales */}
       <div className="absolute bottom-10 left-10 z-20">
