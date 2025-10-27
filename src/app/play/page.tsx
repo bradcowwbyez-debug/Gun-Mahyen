@@ -8,6 +8,7 @@ import { Pause, Play, RotateCw, Sword } from 'lucide-react';
 const PLAYER_SPEED = 5;
 const ATTACK_DURATION = 15; // in frames
 const ATTACK_SWING_ANGLE = 140;
+const WALK_ANIMATION_SPEED = 0.2;
 
 export default function PlayPage() {
   const [position, setPosition] = useState({ x: 0 });
@@ -19,6 +20,9 @@ export default function PlayPage() {
   const [attackCounter, setAttackCounter] = useState(0);
   const [swordRotation, setSwordRotation] = useState(0);
 
+  // Animation state
+  const [isMoving, setIsMoving] = useState(false);
+  const [walkCycle, setWalkCycle] = useState(0);
 
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
@@ -29,6 +33,8 @@ export default function PlayPage() {
     setFacingRight(true);
     setIsAttacking(false);
     setAttackCounter(0);
+    setIsMoving(false);
+    setWalkCycle(0);
   };
 
   const triggerAttack = () => {
@@ -59,10 +65,10 @@ export default function PlayPage() {
 
     const gameLoop = () => {
       if (!isPaused) {
+        let moved = false;
         // Player Movement
         setPosition(prevPosition => {
           let newX = prevPosition.x;
-          let moved = false;
           if (keys.current['a'] || keys.current['arrowleft']) {
             newX -= PLAYER_SPEED;
             setFacingRight(false);
@@ -75,6 +81,12 @@ export default function PlayPage() {
           }
           return { x: newX };
         });
+        setIsMoving(moved);
+
+        // Walk animation
+        if(moved) {
+          setWalkCycle(prev => prev + WALK_ANIMATION_SPEED);
+        }
 
         // Attack Animation Logic
         if (isAttacking) {
@@ -106,7 +118,13 @@ export default function PlayPage() {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [isPaused]);
+  }, [isPaused, isAttacking]);
+
+  // Animation Calculations
+  const bodyBob = isMoving ? Math.sin(walkCycle * 2) * 2 : 0;
+  const leg1Bob = isMoving ? Math.sin(walkCycle) * 6 : 0;
+  const leg2Bob = isMoving ? Math.sin(walkCycle + Math.PI) * 6 : 0;
+
 
   return (
     <div
@@ -164,11 +182,12 @@ export default function PlayPage() {
             transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
             width: '60px',
             height: '110px',
+            bottom: `${96 + bodyBob}px`
         }}
       >
         {/* Piernas */}
-        <div className="absolute bottom-0 left-1/2 -translate-x-[60%] w-3 h-12 bg-primary/80 rounded-full" />
-        <div className="absolute bottom-0 left-1/2 -translate-x-[40%] w-3 h-12 bg-primary/80 rounded-full" />
+        <div className="absolute bottom-0 left-1/2 -translate-x-[60%] w-3 h-12 bg-primary/80 rounded-full" style={{ bottom: `${leg1Bob}px` }} />
+        <div className="absolute bottom-0 left-1/2 -translate-x-[40%] w-3 h-12 bg-primary/80 rounded-full" style={{ bottom: `${leg2Bob}px` }} />
         {/* Torso */}
         <div className="absolute top-7 left-1/2 -translate-x-1/2 w-10 h-14 bg-primary rounded-md" />
         {/* Brazos */}
