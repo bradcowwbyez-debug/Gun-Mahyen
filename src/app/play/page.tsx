@@ -10,6 +10,28 @@ const ATTACK_DURATION = 15; // in frames
 const ATTACK_SWING_ANGLE = 140;
 const WALK_ANIMATION_SPEED = 0.2;
 
+// Simple Enemy Component
+const Enemy = ({ x, facingRight }: { x: number; facingRight: boolean }) => (
+  <div
+    className="absolute bottom-24 z-10 transition-transform duration-100"
+    style={{
+      left: `${x}px`,
+      transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
+      width: '60px',
+      height: '110px',
+      bottom: '96px'
+    }}
+  >
+    {/* Torso */}
+    <div className="absolute top-7 left-1/2 -translate-x-1/2 w-10 h-14 bg-destructive rounded-md" />
+    {/* Cabeza */}
+    <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-destructive/80 rounded-full">
+      <div className="absolute top-1/2 -translate-y-1/2 right-1 w-4 h-2 bg-black rounded-sm" />
+    </div>
+  </div>
+);
+
+
 export default function PlayPage() {
   const [position, setPosition] = useState({ x: 0 });
   const [isPaused, setIsPaused] = useState(false);
@@ -24,6 +46,12 @@ export default function PlayPage() {
   const [isMoving, setIsMoving] = useState(false);
   const [walkCycle, setWalkCycle] = useState(0);
 
+  // Enemies state
+  const [enemies, setEnemies] = useState([
+    { id: 1, x: 600, facingRight: false },
+    { id: 2, x: 800, facingRight: false },
+  ]);
+
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
 
@@ -35,6 +63,10 @@ export default function PlayPage() {
     setAttackCounter(0);
     setIsMoving(false);
     setWalkCycle(0);
+    setEnemies([
+      { id: 1, x: 600, facingRight: false },
+      { id: 2, x: 800, facingRight: false },
+    ]);
   };
 
   const triggerAttack = () => {
@@ -163,55 +195,66 @@ export default function PlayPage() {
         </div>
       )}
 
-      {/* Plataforma del juego */}
-      <div
-        className="absolute bottom-0 left-0 w-full h-24"
-        style={{
-          backgroundImage: "url('/platform.jpg')",
-          backgroundRepeat: 'repeat-x',
-          backgroundSize: 'auto 100%',
-          backgroundPosition: `${-position.x}px 0`,
-        }}
-      />
-      
-      {/* Personaje Modular */}
-      <div
-        className="absolute bottom-24 z-10 transition-transform duration-100"
-        style={{ 
-            left: '50%', 
-            transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
-            width: '60px',
-            height: '110px',
-            bottom: `${96 + bodyBob}px`
-        }}
-      >
-        {/* Piernas */}
-        <div className="absolute bottom-0 left-1/2 -translate-x-[60%] w-3 h-12 bg-primary/80 rounded-full" style={{ bottom: `${leg1Bob}px` }} />
-        <div className="absolute bottom-0 left-1/2 -translate-x-[40%] w-3 h-12 bg-primary/80 rounded-full" style={{ bottom: `${leg2Bob}px` }} />
-        {/* Torso */}
-        <div className="absolute top-7 left-1/2 -translate-x-1/2 w-10 h-14 bg-primary rounded-md" />
-        {/* Brazos */}
-        <div className="absolute top-8 left-1/2 -translate-x-[120%] w-3 h-12 bg-primary/80 rounded-full" />
-        <div className="absolute top-8 left-1/2 translate-x-[20%] w-3 h-12 bg-primary/80 rounded-full">
-            {/* Espada */}
-            <div
-                className="absolute top-0 left-1/2 bg-gray-400 rounded-sm"
-                style={{
-                    width: '6px',
-                    height: '50px',
-                    transformOrigin: 'bottom center',
-                    transform: `rotate(${swordRotation}deg)`,
-                    transition: 'transform 0.1s ease-out',
-                }}
-            >
-                <div className="absolute -bottom-1 left-[-4px] w-4 h-2 bg-gray-600 rounded-sm" />
+      {/* Game World Container */}
+      <div className="absolute inset-0" style={{ transform: `translateX(${-position.x}px)` }}>
+        {/* Plataforma del juego */}
+        <div
+            className="absolute bottom-0 left-0 w-full h-24"
+            style={{
+            backgroundImage: "url('/platform.jpg')",
+            backgroundRepeat: 'repeat-x',
+            backgroundSize: 'auto 100%',
+            // We set a massive width and adjust position to make it feel infinite
+            width: '100000px',
+            left: '-50000px'
+            }}
+        />
+
+        {/* Render Enemies */}
+        {enemies.map(enemy => (
+            <Enemy key={enemy.id} x={enemy.x} facingRight={enemy.facingRight} />
+        ))}
+
+        {/* Personaje Modular */}
+        <div
+            className="absolute bottom-24 z-10 transition-transform duration-100"
+            style={{ 
+                left: `${position.x}px`,
+                transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
+                width: '60px',
+                height: '110px',
+                bottom: `${96 + bodyBob}px`
+            }}
+        >
+            {/* Piernas */}
+            <div className="absolute bottom-0 left-1/2 -translate-x-[60%] w-3 h-12 bg-primary/80 rounded-full" style={{ bottom: `${leg1Bob}px` }} />
+            <div className="absolute bottom-0 left-1/2 -translate-x-[40%] w-3 h-12 bg-primary/80 rounded-full" style={{ bottom: `${leg2Bob}px` }} />
+            {/* Torso */}
+            <div className="absolute top-7 left-1/2 -translate-x-1/2 w-10 h-14 bg-primary rounded-md" />
+            {/* Brazos */}
+            <div className="absolute top-8 left-1/2 -translate-x-[120%] w-3 h-12 bg-primary/80 rounded-full" />
+            <div className="absolute top-8 left-1/2 translate-x-[20%] w-3 h-12 bg-primary/80 rounded-full">
+                {/* Espada */}
+                <div
+                    className="absolute top-0 left-1/2 bg-gray-400 rounded-sm"
+                    style={{
+                        width: '6px',
+                        height: '50px',
+                        transformOrigin: 'bottom center',
+                        transform: `rotate(${swordRotation}deg)`,
+                        transition: 'transform 0.1s ease-out',
+                    }}
+                >
+                    <div className="absolute -bottom-1 left-[-4px] w-4 h-2 bg-gray-600 rounded-sm" />
+                </div>
+            </div>
+            {/* Cabeza */}
+            <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-primary rounded-full">
+                {/* Ojo/Visor */}
+                <div className="absolute top-1/2 -translate-y-1/2 right-1 w-4 h-2 bg-black rounded-sm" />
             </div>
         </div>
-        {/* Cabeza */}
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-8 bg-primary rounded-full">
-            {/* Ojo/Visor */}
-            <div className="absolute top-1/2 -translate-y-1/2 right-1 w-4 h-2 bg-black rounded-sm" />
-        </div>
+
       </div>
 
 
