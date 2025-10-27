@@ -11,7 +11,6 @@ export default function PlayPage() {
   const [position, setPosition] = useState({ x: 0 });
   const [isPaused, setIsPaused] = useState(false);
   const keys = useRef<{ [key: string]: boolean }>({});
-  const playerRef = useRef<HTMLDivElement>(null);
   const gameLoopRef = useRef<number>();
 
   const resetGame = () => {
@@ -44,15 +43,6 @@ export default function PlayPage() {
           if (keys.current['d'] || keys.current['arrowright']) {
             newX += PLAYER_SPEED;
           }
-
-          if (playerRef.current) {
-            const playerWidth = playerRef.current.offsetWidth;
-            const screenWidth = window.innerWidth;
-            const minX = -screenWidth / 2 + playerWidth / 2;
-            const maxX = screenWidth / 2 - playerWidth / 2;
-            newX = Math.max(minX, Math.min(newX, maxX));
-          }
-
           return { x: newX };
         });
       }
@@ -76,8 +66,8 @@ export default function PlayPage() {
       style={{
         backgroundImage: "url('/background.jpg')",
         backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
+        backgroundPosition: `${-position.x * 0.1}px center`,
+        backgroundRepeat: 'repeat-x',
       }}
     >
       <div className="absolute top-4 right-4 z-30">
@@ -114,16 +104,16 @@ export default function PlayPage() {
           backgroundImage: "url('/platform.jpg')",
           backgroundRepeat: 'repeat-x',
           backgroundSize: 'auto 100%',
+          backgroundPosition: `${-position.x}px 0`,
         }}
       />
       
       {/* Personaje */}
       <div
-        ref={playerRef}
         className="absolute bottom-24 w-12 h-20 bg-primary rounded-t-md z-10"
         style={{ 
             left: '50%', 
-            transform: `translateX(-50%) translateX(${position.x}px)` 
+            transform: `translateX(-50%)` 
         }}
       />
 
