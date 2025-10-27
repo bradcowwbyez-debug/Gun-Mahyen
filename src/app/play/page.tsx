@@ -3,23 +3,26 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { useState, useEffect, useRef } from 'react';
-import { Pause, Play, RotateCw, Crosshair } from 'lucide-react';
+import { Pause, Play, RotateCw, Crosshair, ArrowUp } from 'lucide-react';
 
 const PLAYER_SPEED = 5;
 const WALK_ANIMATION_SPEED = 0.2;
 const ENEMY_SPEED = 1;
 const PROJECTILE_SPEED = 15;
+const JUMP_FORCE = -15;
+const GRAVITY = 0.7;
+const RECOIL_FORCE = 5;
 
 // Simple Enemy Component
-const Enemy = ({ x, facingRight }: { x: number; facingRight: boolean }) => (
+const Enemy = ({ x, y, facingRight }: { x: number; y: number; facingRight: boolean }) => (
   <div
-    className="absolute bottom-24 z-10"
+    className="absolute z-10"
     style={{
       left: `${x}px`,
+      bottom: `${y}px`,
       transform: `translateX(-50%) scaleX(${facingRight ? 1 : -1})`,
       width: '60px',
       height: '110px',
-      bottom: '96px'
     }}
   >
     {/* Torso */}
@@ -41,7 +44,6 @@ const Projectile = ({ x, y }: { x: number; y: number }) => (
 
 
 export default function PlayPage() {
-  const [position, setPosition] = useState({ x: 200 }); // Start player somewhere in the world
   const [isPaused, setIsPaused] = useState(false);
   
   // Animation state
@@ -50,10 +52,10 @@ export default function PlayPage() {
 
   // Enemies state
   const initialEnemies = () => [
-    { id: 1, x: 600, facingRight: false, direction: -1, patrolRange: { start: 500, end: 700 } },
-    { id: 2, x: 800, facingRight: false, direction: 1, patrolRange: { start: 750, end: 950 } },
+    { id: 1, x: 600, y: 96, vy: 0, facingRight: false, direction: -1, patrolRange: { start: 500, end: 700 } },
+    { id: 2, x: 800, y: 96, vy: 0, facingRight: false, direction: 1, patrolRange: { start: 750, end: 950 } },
   ];
-  const [enemies, setEnemies] = useState(initialEnemies);
+  const [enemies, setEnemies] = useState(initialEnemies());
   
   // Projectile state
   const [projectiles, setProjectiles] = useState<{id: number, x: number, y: number, direction: number}[]>([]);
@@ -61,11 +63,18 @@ export default function PlayPage() {
 
   const keys = useRef<{ [key: string]: boolean }>({});
   const gameLoopRef = useRef<number>();
-  const playerState = useRef({ x: 200, facingRight: true });
+
+  const playerState = useRef({
+    x: 200,
+    y: 96,
+    vx: 0,
+    vy: 0,
+    facingRight: true,
+    isGrounded: true,
+  });
 
   const resetGame = () => {
-    playerState.current = { x: 200, facingRight: true };
-    setPosition({ x: 200 });
+    playerState.current = { x: 200, y: 96, vx: 0, vy: 0, facingRight: true, isGrounded: true };
     setIsPaused(false);
     setIsMoving(false);
     setWalkCycle(0);
@@ -75,29 +84,45 @@ export default function PlayPage() {
 
   const triggerAttack = () => {
     const playerX = playerState.current.x;
-    // La pistola está a la altura del torso/brazos, aproximadamente a 60px de la parte superior del sprite de 110px de alto.
-    // 96px (plataforma) + (110px (alto del jugador) - 52px (aproximado desde arriba))
-    const playerY = window.innerHeight - (96 + 52); // Corrected Y position
+    // La pistola está a la altura del torso/brazos
+    const gunHeight = playerState.current.y + 58; 
     
     setProjectiles(prev => [
       ...prev,
       {
         id: nextProjectileId.current++,
         x: playerX + (playerState.current.facingRight ? 35 : -35),
-        y: playerY,
+        y: window.innerHeight - gunHeight,
         direction: playerState.current.facingRight ? 1 : -1,
       }
     ]);
+
+    // Apply recoil
+    playerState.current.vx += playerState.current.facingRight ? -RECOIL_FORCE : RECOIL_FORCE;
+  };
+
+  const triggerJump = () => {
+    if (playerState.current.isGrounded) {
+      playerState.current.vy = JUMP_FORCE;
+      playerState.current.isGrounded = false;
+    }
   };
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsPaused(prev => !prev);
+        return;
       }
+      if (isPaused) return;
+
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         triggerAttack();
+      }
+      if (e.key === 'w' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        triggerJump();
       }
       keys.current[e.key.toLowerCase()] = true;
     };
@@ -116,28 +141,54 @@ export default function PlayPage() {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, []); // Empty dependency array is fine here
+  }, [isPaused]); 
 
   useEffect(() => {
-    const gameLoop = () => {
+    let lastTime = 0;
+    const gameLoop = (timestamp: number) => {
       if (!isPaused) {
         let moved = false;
         
+        // Player Horizontal Movement
+        let horizontalInput = 0;
         if (keys.current['a'] || keys.current['arrowleft']) {
-          playerState.current.x -= PLAYER_SPEED;
-          playerState.current.facingRight = false;
-          moved = true;
+            horizontalInput = -1;
+            playerState.current.facingRight = false;
+            moved = true;
         }
         if (keys.current['d'] || keys.current['arrowright']) {
-          playerState.current.x += PLAYER_SPEED;
-          playerState.current.facingRight = true;
-          moved = true;
+            horizontalInput = 1;
+            playerState.current.facingRight = true;
+            moved = true;
+        }
+        playerState.current.x += horizontalInput * PLAYER_SPEED;
+
+        // Player Physics
+        playerState.current.x += playerState.current.vx;
+        playerState.current.vy += GRAVITY;
+        playerState.current.y += playerState.current.vy;
+
+        // Friction for recoil
+        playerState.current.vx *= 0.8; 
+        if (Math.abs(playerState.current.vx) < 0.1) playerState.current.vx = 0;
+
+        // Platform collision
+        const platformY = 96;
+        if (playerState.current.y > platformY) {
+            playerState.current.y = platformY;
+            playerState.current.vy = 0;
+            playerState.current.isGrounded = true;
+        } else {
+             playerState.current.isGrounded = false;
         }
         
-        setPosition({ x: playerState.current.x });
-        setIsMoving(moved);
+        // This will trigger a re-render to update player position on screen
+        // We use a function to ensure we don't depend on stale state values
+        setEnemies(currentEnemies => [...currentEnemies]);
 
-        if(moved) {
+
+        setIsMoving(moved);
+        if(moved && playerState.current.isGrounded) {
           setWalkCycle(prev => prev + WALK_ANIMATION_SPEED);
         }
 
@@ -154,36 +205,46 @@ export default function PlayPage() {
             newDirection = -1;
           }
           
-          return { ...enemy, x: newX, direction: newDirection, facingRight: newDirection === 1 };
+          // Enemy Gravity (simple version)
+          let newY = enemy.y;
+          if (enemy.y > 96) {
+             newY = 96;
+          }
+
+          return { ...enemy, x: newX, y: newY, direction: newDirection, facingRight: newDirection === 1 };
         }));
 
         // Projectile Logic
-        const newProjectiles: typeof projectiles = [];
-        const hitEnemies = new Set<number>();
+        setProjectiles(currentProjectiles => {
+          const newProjectiles: typeof projectiles = [];
+          const hitEnemies = new Set<number>();
 
-        for (const p of projectiles) {
-          const newX = p.x + p.direction * PROJECTILE_SPEED;
+          for (const p of currentProjectiles) {
+            const newX = p.x + p.direction * PROJECTILE_SPEED;
+            
+            let hit = false;
+            for (const enemy of enemies) {
+                // Check X and Y collision
+                const enemyTop = window.innerHeight - (enemy.y + 110);
+                const enemyBottom = window.innerHeight - enemy.y;
+                if (Math.abs(newX - enemy.x) < 30 && p.y > enemyTop && p.y < enemyBottom) {
+                    hit = true;
+                    hitEnemies.add(enemy.id);
+                    break; 
+                }
+            }
+
+            if (!hit && newX > -5000 && newX < window.innerWidth + 5000) { 
+                newProjectiles.push({ ...p, x: newX });
+            }
+          }
           
-          let hit = false;
-          for (const enemy of enemies) {
-              if (Math.abs(newX - enemy.x) < 30 && Math.abs(p.y - (window.innerHeight - 96 - 55)) < 55) {
-                  hit = true;
-                  hitEnemies.add(enemy.id);
-                  break; 
-              }
+          if (hitEnemies.size > 0) {
+              setEnemies(currentEnemies => currentEnemies.filter(enemy => !hitEnemies.has(enemy.id)));
           }
 
-          if (!hit && newX > 0 && newX < window.innerWidth + playerState.current.x) { // keep projectile if on screen
-              newProjectiles.push({ ...p, x: newX });
-          }
-        }
-
-        setProjectiles(newProjectiles);
-        
-        if (hitEnemies.size > 0) {
-            setEnemies(currentEnemies => currentEnemies.filter(enemy => !hitEnemies.has(enemy.id)));
-        }
-
+          return newProjectiles;
+        });
       }
       gameLoopRef.current = requestAnimationFrame(gameLoop);
     };
@@ -195,12 +256,23 @@ export default function PlayPage() {
         cancelAnimationFrame(gameLoopRef.current);
       }
     };
-  }, [isPaused, projectiles, enemies]); // Rerun on pause, projectiles, and enemies state change
+  }, [isPaused]); // Minimal dependencies
 
-  const bodyBob = isMoving ? Math.sin(walkCycle * 2) * 2 : 0;
-  const leg1Bob = isMoving ? Math.sin(walkCycle) * 6 : 0;
-  const leg2Bob = isMoving ? Math.sin(walkCycle + Math.PI) * 6 : 0;
+  const bodyBob = isMoving && playerState.current.isGrounded ? Math.sin(walkCycle * 2) * 2 : 0;
+  const leg1Bob = isMoving && playerState.current.isGrounded ? Math.sin(walkCycle) * 6 : 0;
+  const leg2Bob = isMoving && playerState.current.isGrounded ? Math.sin(walkCycle + Math.PI) * 6 : 0;
 
+  // We need a separate state to trigger re-renders, since playerState.current doesn't.
+  // This state is updated inside the game loop.
+  const [_, setTick] = useState(0);
+  useEffect(() => {
+    const renderLoop = () => {
+      setTick(t => t + 1);
+      requestAnimationFrame(renderLoop);
+    }
+    const renderHandle = requestAnimationFrame(renderLoop);
+    return () => cancelAnimationFrame(renderHandle);
+  }, []);
 
   return (
     <div
@@ -208,13 +280,13 @@ export default function PlayPage() {
       style={{
         backgroundImage: "url('/background.jpg')",
         backgroundSize: 'cover',
-        backgroundPosition: `calc(50% - ${position.x * 0.1}px) center`,
+        backgroundPosition: `calc(50% - ${playerState.current.x * 0.1}px) center`,
         backgroundRepeat: 'repeat-x',
       }}
     >
       <div className="absolute top-4 right-4 z-30">
-        <Button variant="outline" size="icon" onClick={() => setIsPaused(true)}>
-          <Pause className="h-6 w-6" />
+        <Button variant="outline" size="icon" onClick={() => setIsPaused(prev => !prev)}>
+         {isPaused ? <Play className="h-6 w-6" /> : <Pause className="h-6 w-6" />}
         </Button>
       </div>
 
@@ -239,11 +311,11 @@ export default function PlayPage() {
         </div>
       )}
 
-      {/* Game World Container - The world moves, not the camera */}
-      <div className="absolute inset-0" style={{ transform: `translateX(calc(50vw - ${position.x}px))` }}>
+      {/* Game World Container */}
+      <div className="absolute inset-0" style={{ transform: `translateX(calc(50vw - ${playerState.current.x}px))` }}>
         {/* Plataforma del juego */}
         <div
-            className="absolute bottom-0 left-0 w-full h-24"
+            className="absolute bottom-0 left-0 h-24"
             style={{
             backgroundImage: "url('/platform.jpg')",
             backgroundRepeat: 'repeat-x',
@@ -255,16 +327,13 @@ export default function PlayPage() {
 
         {/* Render Enemies */}
         {enemies.map(enemy => (
-            <Enemy key={enemy.id} x={enemy.x} facingRight={enemy.facingRight} />
+            <Enemy key={enemy.id} x={enemy.x} y={enemy.y} facingRight={enemy.facingRight} />
         ))}
         
         {/* Render Projectiles */}
-        {projectiles.map(p => {
-          // Adjust projectile position based on world scroll
-          const screenY = p.y;
-          return <Projectile key={p.id} x={p.x} y={screenY} />;
-        })}
-        
+        {projectiles.map(p => (
+          <Projectile key={p.id} x={p.x} y={p.y} />
+        ))}
       </div>
 
        {/* Personaje Modular - RENDERED OUTSIDE THE MOVING WORLD */}
@@ -275,7 +344,8 @@ export default function PlayPage() {
                 transform: `translateX(-50%) scaleX(${playerState.current.facingRight ? 1 : -1})`,
                 width: '60px',
                 height: '110px',
-                bottom: `${96 + bodyBob}px`
+                bottom: `${playerState.current.y + bodyBob}px`,
+                transition: 'none', // Let JS handle position
             }}
         >
             {/* Piernas */}
@@ -318,7 +388,15 @@ export default function PlayPage() {
           <div className="w-12 h-12 bg-white/40 rounded-full opacity-50"></div>
         </div>
       </div>
-      <div className="absolute bottom-10 right-10 z-20">
+      <div className="absolute bottom-10 right-10 z-20 flex gap-4">
+        <div 
+            className="w-24 h-24 bg-black/30 rounded-full flex items-center justify-center active:bg-white/30"
+            onTouchStart={triggerJump}
+        >
+          <div className="w-12 h-12 bg-white/40 rounded-full flex items-center justify-center">
+            <ArrowUp className="h-8 w-8 text-white/80"/>
+          </div>
+        </div>
         <div 
             className="w-24 h-24 bg-black/30 rounded-full flex items-center justify-center active:bg-white/30"
             onTouchStart={triggerAttack}
